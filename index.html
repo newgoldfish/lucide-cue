@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1320">
+<title>Lucide cue</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0E1320;--card:#182036;--line:#2A3350;--edge:#3A4566;--txt:#E6E9F0;--dim:#9AA3B5;--acc:#E8B04A}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;padding:24px 20px 90px;max-width:520px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:28px}
+h2{margin:6px 0 0;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-weight:500}
+.sub{font-size:13px;color:var(--dim)}
+.card{background:var(--card);border-radius:16px;padding:14px 16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.btn{height:54px;border-radius:14px;border:0;background:var(--acc);color:var(--bg);font-size:17px;font-weight:600;font-family:inherit;width:100%}
+.btn.ghost{background:transparent;border:1px solid var(--edge);color:var(--txt)}
+.btn.small{height:40px;font-size:14px;width:auto;padding:0 14px}
+.note{border:1px dashed var(--edge);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45;color:#C9CFDC}
+.warn{border-color:var(--acc);color:var(--acc)}
+.seg{display:grid;gap:8px}
+.seg button{height:46px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--txt);font-size:15px;font-weight:500;font-family:inherit}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.tog{width:52px;height:30px;border-radius:15px;border:0;background:var(--line);padding:3px;display:flex;justify-content:flex-start;flex:none}
+.tog span{width:24px;height:24px;border-radius:12px;background:#8A93A6}
+.tog.on{background:var(--acc);justify-content:flex-end}.tog.on span{background:var(--bg)}
+input,select,textarea{background:#141B2D;color:var(--txt);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;font-size:15px;font-family:inherit}
+input[type=range]{accent-color:var(--acc);width:100%;padding:0;border:0;background:none}
+textarea{width:100%;height:90px;resize:vertical}
+nav{position:fixed;bottom:0;left:0;right:0;height:64px;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{background:none;border:0;color:var(--dim);font-size:13px;font-family:inherit}
+nav button.on{color:var(--acc);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--dim);font-weight:500;font-size:12px}
+.test{background:var(--acc);color:var(--bg);text-align:center;font-size:12px;font-weight:700;padding:3px;letter-spacing:.08em}
+/* oefenrondje */
+.ring{width:190px;height:190px;border-radius:50%;border:2px solid var(--acc);box-shadow:0 0 0 16px #1A2238,0 0 0 32px #141B2D;display:flex;align-items:center;justify-content:center;margin:40px auto 30px;transition:transform .3s}
+.ring.play{transform:scale(1.06)}
+.dots{display:flex;gap:5px}.dots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.dots i.on{background:var(--acc)}
+/* nachtstand */
+#night{position:fixed;inset:0;background:#000;color:#767676;display:none;flex-direction:column;justify-content:space-between;padding:26px 22px 30px;z-index:10;user-select:none;-webkit-user-select:none;touch-action:none}
+#night .c{text-align:center;font-size:14px;line-height:1.6}
+#night .top{display:flex;justify-content:space-between;font-size:12px}
+#night .bot{text-align:center;font-size:12px}
+#night .fb{text-align:center;font-size:13px;height:20px}
+#hold{height:3px;background:#333;width:0;margin:8px auto 0}
+</style>
+</head>
+<body>
+<div id="testbar" class="test" hidden>TESTMODUS</div>
+<main id="app"></main>
+<nav id="nav">
+  <button data-tab="vannacht">Vannacht</button>
+  <button data-tab="log">Log</button>
+  <button data-tab="overzicht">Overzicht</button>
+  <button data-tab="instellingen">Instellingen</button>
+</nav>
+<div id="night">
+  <div class="top"><span>Nachtstand</span><span id="nNext"></span></div>
+  <div class="c">Tik ergens op het scherm<br>als een cue je wekte<div class="fb" id="nFb"></div></div>
+  <div class="bot">Houd 2 s vast om te stoppen<div id="hold"></div></div>
+</div>
+<script>
+'use strict';
+/* ---------- geluiden (Web Audio, geen bestanden nodig) ---------- */
+const SOUNDS = {
+  bel:      {naam:'Zachte bel',  play:(c,o,t)=>{tone(c,o,t,880,2.5,'sine',1);tone(c,o,t,1760,1.2,'sine',.25)}},
+  schaal:   {naam:'Klankschaal', play:(c,o,t)=>{tone(c,o,t,440,4,'sine',.8);tone(c,o,t,443,4,'sine',.6);tone(c,o,t,1320,2,'sine',.15)}},
+  drie:     {naam:'Drie tonen',  play:(c,o,t)=>{[660,880,990].forEach((f,i)=>tone(c,o,t+i*.3,f,.6,'sine',.8))}},
+  hout:     {naam:'Houtblok',    play:(c,o,t)=>{tone(c,o,t,1200,.12,'triangle',1);tone(c,o,t+.25,1000,.12,'triangle',1)}},
+  fluit:    {naam:'Fluittoon',   play:(c,o,t)=>{glide(c,o,t,600,900,.9,.7)}},
+  druppel:  {naam:'Druppel',     play:(c,o,t)=>{glide(c,o,t,1500,500,.18,.9);glide(c,o,t+.35,1400,450,.18,.7)}},
+  gong:     {naam:'Lage gong',   play:(c,o,t)=>{tone(c,o,t,220,3.5,'sine',1);tone(c,o,t,331,2.5,'sine',.4)}},
+  kristal:  {naam:'Kristal',     play:(c,o,t)=>{[0,.18,.36].forEach(d=>{tone(c,o,t+d,2093,.5,'sine',.5);tone(c,o,t+d,2637,.4,'sine',.3)})}},
+};
+function tone(c,out,t,f,dur,type,amp){
+  const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(amp,t+.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(out);o.start(t);o.stop(t+dur+.05);
+}
+function glide(c,out,t,f1,f2,dur,amp){
+  const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(amp,t+.02);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+.1);
+  o.connect(g).connect(out);o.start(t);o.stop(t+dur+.2);
+}
+let AC=null;
+function audio(){ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state!=='running') AC.resume(); return AC; }
+function playSound(key,volPct){
+  if(!key||!SOUNDS[key]) return;
+  const c=audio(),g=c.createGain(); g.gain.value=Math.pow(volPct/100,2); g.connect(c.destination);
+  SOUNDS[key].play(c,g,c.currentTime+.05);
+}
+
+/* ---------- opslag ---------- */
+const DEF = {sound:'bel',switchWeeks:3,switchMode:'random',blocks:[{on:false,t:'03:15'},{on:true,t:'04:35'},{on:true,t:'06:05'}],
+  cuesPerBlock:4,cueGapMin:3,maxVol:35,practiceVol:50,practiceCues:8,practiceGapSec:40,controlPct:50,testMode:false};
+function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let S=Object.assign({},DEF,load('cue.settings',{}));
+let H=load('cue.history',[]);           // [{sound, from}]
+let N=load('cue.nights',[]);            // nachten
+let P=load('cue.practice',[]);          // tijdstempels oefenrondjes
+if(!H.length){H=[{sound:S.sound,from:new Date().toISOString()}];save('cue.history',H)}
+const saveS=()=>save('cue.settings',S), saveN=()=>save('cue.nights',N);
+
+/* ---------- hulpjes ---------- */
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const daysSince=iso=>Math.floor((Date.now()-new Date(iso))/864e5);
+const dagNaam=d=>d.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+const sname=k=>k?(SOUNDS[k]?.naam||k):'—';
+const curCue=()=>H[H.length-1];
+const usedAsCue=()=>new Set(H.map(h=>h.sound));
+function switchDue(){return daysSince(curCue().from)>=S.switchWeeks*7}
+function setCue(key){ if(key===curCue().sound) return; H.push({sound:key,from:new Date().toISOString()});S.sound=key;save('cue.history',H);saveS(); }
+function randomNewCue(){
+  const used=usedAsCue(); let pool=Object.keys(SOUNDS).filter(k=>!used.has(k));
+  if(!pool.length){ // alles al eens gebruikt: kies het langst niet gebruikte, niet het huidige
+    const last={};H.forEach((h,i)=>last[h.sound]=i); pool=Object.keys(SOUNDS).filter(k=>k!==S.sound).sort((a,b)=>(last[a]??-1)-(last[b]??-1)).slice(0,1);
+  }
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function activeNight(){const n=N[N.length-1];return n&&!n.end?n:null}
+function unloggedNight(){return N.slice().reverse().find(n=>n.end&&!n.log)}
+
+/* ---------- navigatie ---------- */
+let tab='vannacht', view=null; // view: 'oefen' | 'log-form'
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;render()});
+function render(){
+  $('#testbar').hidden=!S.testMode;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab&&!view));
+  $('#nav').style.display=view==='oefen'?'none':'grid';
+  const a=$('#app');
+  if(view==='oefen') return renderOefen(a);
+  if(tab==='vannacht') return (unloggedNight()?renderOchtend(a):renderVannacht(a));
+  if(tab==='log') return renderLog(a);
+  if(tab==='overzicht') return renderOverzicht(a);
+  if(tab==='instellingen') return renderInst(a);
+}
+
+/* ---------- Vannacht ---------- */
+function renderVannacht(a){
+  const cue=curCue(), wk=Math.floor(daysSince(cue.from)/7)+1, act=activeNight();
+  let h=`<div><div class="sub">${esc(dagNaam(new Date()))}</div><h1>Vannacht</h1></div>`;
+  if(switchDue()) h+=`<div class="note warn">Je cue “${esc(sname(cue.sound))}” is al ${S.switchWeeks} weken actief. Tijd om te wisselen.
+     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small" id="swR">Willekeurig nieuw</button><button class="btn small ghost" id="swZ">Zelf kiezen</button></div></div>`;
+  h+=`<div class="card"><h2 style="margin:0">Actieve cue</h2>
+     <div class="row" style="border:0;min-height:40px"><b style="font-size:18px">${esc(sname(cue.sound))}</b><span style="color:var(--acc);font-size:13px">week ${Math.min(wk,S.switchWeeks)} van ${S.switchWeeks}</span></div>
+     <div style="height:6px;background:var(--line);border-radius:3px"><div style="height:6px;border-radius:3px;background:var(--acc);width:${Math.min(100,daysSince(cue.from)/(S.switchWeeks*7)*100)}%"></div></div></div>`;
+  h+=`<div class="card" style="padding:4px 16px">`+S.blocks.map((b,i)=>`<div class="row"><div><div style="font-size:17px;font-weight:600;${b.on?'':'color:var(--dim)'}">${S.testMode?'+'+(2*(i+1))+' min':b.t}</div>
+     <div class="sub">Blok ${i+1} · ${S.cuesPerBlock} cues</div></div><button class="tog ${b.on?'on':''}" data-b="${i}" aria-label="Blok ${i+1} aan of uit" aria-pressed="${b.on}"><span></span></button></div>`).join('')+`</div>`;
+  h+=`<div class="note">Soort nacht: <b>verborgen</b>. Je ziet morgenochtend of het de echte cue, een dummy of stilte was.</div>`;
+  h+=`<div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">
+      <button class="btn" id="bOef">Oefenrondje starten</button>
+      <button class="btn ghost" id="bNacht">${act?'Nachtstand hervatten':'Nachtstand starten'}</button></div>`;
+  a.innerHTML=h;
+  a.querySelectorAll('.tog').forEach(t=>t.onclick=()=>{const b=S.blocks[t.dataset.b];b.on=!b.on;saveS();render()});
+  $('#bOef').onclick=()=>{audio();view='oefen';oef={i:0,next:0,done:false};render()};
+  $('#bNacht').onclick=()=>startNight();
+  if($('#swR')) $('#swR').onclick=()=>{setCue(randomNewCue());render()};
+  if($('#swZ')) $('#swZ').onclick=()=>{tab='instellingen';render()};
+}
+
+/* ---------- Oefenrondje ---------- */
+let oef=null, oefTimer=null;
+function renderOefen(a){
+  const n=S.practiceCues, gap=S.testMode?8:S.practiceGapSec;
+  a.innerHTML=`<div class="row" style="border:0"><h1 style="font-size:22px">Oefenrondje</h1><span class="sub" id="oCnt"></span></div>
+   <div class="dots" id="oDots">${'<i></i>'.repeat(n)}</div>
+   <div class="ring" id="oRing"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#E8B04A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></div>
+   <div class="sub" style="text-align:center">${esc(sname(S.sound))}</div>
+   <div class="card"><div style="font-size:20px;font-weight:600;margin-bottom:10px">Ben ik aan het dromen?</div>
+     <div style="display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4;color:#C9CFDC">
+     <div><b style="color:var(--txt)">Lichaam</b> · wat voel ik, waar lig of sta ik?</div>
+     <div><b style="color:var(--txt)">Gedachten</b> · waar was ik net mee bezig?</div>
+     <div><b style="color:var(--txt)">Omgeving</b> · klopt wat ik zie en hoor?</div></div></div>
+   <div class="sub" style="text-align:center" id="oInfo"></div>
+   <div style="margin-top:auto;display:flex;gap:10px"><button class="btn ghost" id="oStop">Stoppen</button><button class="btn" id="oNacht">Naar nachtstand</button></div>`;
+  const stop=()=>{clearInterval(oefTimer);oefTimer=null};
+  $('#oStop').onclick=()=>{stop();view=null;render()};
+  $('#oNacht').onclick=()=>{stop();view=null;startNight()};
+  const tick=()=>{
+    const now=Date.now();
+    if(!oef.done && now>=oef.next){
+      playSound(S.sound,S.practiceVol); oef.i++; oef.next=now+gap*1000;
+      $('#oRing').classList.add('play'); setTimeout(()=>$('#oRing')?.classList.remove('play'),600);
+      if(oef.i>=n){oef.done=true;P.push(new Date().toISOString());save('cue.practice',P)}
+    }
+    $('#oCnt').textContent=`cue ${oef.i} van ${n}`;
+    document.querySelectorAll('#oDots i').forEach((d,k)=>d.classList.toggle('on',k<oef.i));
+    $('#oInfo').textContent=oef.done?'Klaar. Ga naar de nachtstand of stop.':`Volgende cue over ${Math.max(0,Math.ceil((oef.next-now)/1000))} s`;
+  };
+  stop(); tick(); oefTimer=setInterval(tick,250);
+}
+
+/* ---------- Nachtstand ---------- */
+let wakeLock=null, nightTimer=null;
+function buildSchedule(start){
+  const cues=[], gap=(S.testMode?20/60:S.cueGapMin)*60000, n=S.cuesPerBlock;
+  S.blocks.forEach((b,bi)=>{
+    if(!b.on) return;
+    let t;
+    if(S.testMode) t=start+(bi+1)*2*60000;
+    else { const [hh,mm]=b.t.split(':').map(Number); const d=new Date(start); d.setHours(hh,mm,0,0); if(d.getTime()<=start) d.setDate(d.getDate()+1); t=d.getTime(); }
+    for(let i=0;i<n;i++){
+      const vol=Math.round(S.maxVol*(n>1?(0.15+0.85*i/(n-1)):1)); // zacht oplopend naar max
+      cues.push({block:bi+1,i:i+1,at:t+i*gap,vol,done:false,skip:false});
+    }
+  });
+  return cues.sort((x,y)=>x.at-y.at);
+}
+function pickNightType(){
+  if(Math.random()*100>=S.controlPct) return {type:'echt',sound:S.sound};
+  if(Math.random()<.5){ const used=usedAsCue(); const pool=Object.keys(SOUNDS).filter(k=>!used.has(k));
+    if(pool.length) return {type:'dummy',sound:pool[Math.floor(Math.random()*pool.length)]}; }
+  return {type:'stil',sound:null};
+}
+async function startNight(){
+  audio();
+  let n=activeNight();
+  if(!n){
+    const start=Date.now(), t=pickNightType();
+    n={id:start,start:new Date(start).toISOString(),test:S.testMode,cue:S.sound,cueDays:daysSince(curCue().from),
+       type:t.type,sound:t.sound,cues:buildSchedule(start),taps:[],end:null,log:null};
+    N.push(n); saveN();
+  }
+  $('#night').style.display='flex';
+  try{ if(document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); }catch(e){}
+  await lockScreen();
+  clearInterval(nightTimer); nightTick(); nightTimer=setInterval(nightTick,1000);
+}
+async function lockScreen(){ try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && activeNight() && $('#night').style.display==='flex') lockScreen(); });
+function nightTick(){
+  const n=activeNight(); if(!n) return;
+  const now=Date.now(); let changed=false;
+  for(const c of n.cues){
+    if(c.done||c.skip||c.at>now) continue;
+    if(now-c.at<5*60000){ if(n.sound) playSound(n.sound,c.vol); c.played=new Date(now).toISOString(); }
+    else c.missed=true; // te laat (telefoon sliep): niet meer afspelen
+    c.done=true; changed=true;
+  }
+  if(changed) saveN();
+  const nx=n.cues.find(c=>!c.done&&!c.skip);
+  $('#nNext').textContent=nx?'volgend blok '+hm(new Date(n.cues.find(c=>c.block===nx.block).at)):'geen blokken meer';
+}
+function nightTap(){
+  const n=activeNight(); if(!n) return;
+  const now=Date.now(), last=n.cues.filter(c=>c.done&&!c.missed).pop();
+  n.taps.push({at:new Date(now).toISOString(),block:last?.block??null,afterCue:last?.i??null});
+  if(last) n.cues.forEach(c=>{if(c.block===last.block&&!c.done)c.skip=true}); // rest van dit blok overslaan
+  saveN();
+  $('#nFb').textContent='genoteerd'; setTimeout(()=>$('#nFb').textContent='',2500);
+}
+function endNight(){
+  const n=activeNight(); if(n){n.end=new Date().toISOString();saveN()}
+  clearInterval(nightTimer); nightTimer=null;
+  try{wakeLock&&wakeLock.release()}catch(e){} wakeLock=null;
+  try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
+  $('#night').style.display='none'; tab='vannacht'; view=null; render();
+}
+(function(){ // tik = genoteerd, 2 s vasthouden = stoppen
+  const el=$('#night'); let t0=0, raf=0, longDone=false;
+  const bar=()=>{const p=Math.min(1,(Date.now()-t0)/2000);$('#hold').style.width=(p*60)+'%';
+    if(p>=1){longDone=true;$('#hold').style.width=0;endNight();return} raf=requestAnimationFrame(bar)};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();t0=Date.now();longDone=false;raf=requestAnimationFrame(bar)});
+  const up=()=>{cancelAnimationFrame(raf);$('#hold').style.width=0; if(!longDone && t0 && Date.now()-t0<2000) nightTap(); t0=0};
+  el.addEventListener('pointerup',up); el.addEventListener('pointercancel',()=>{cancelAnimationFrame(raf);$('#hold').style.width=0;t0=0});
+})();
+
+/* ---------- Ochtendlog ---------- */
+let form=null;
+function renderOchtend(a){
+  const n=unloggedNight(); if(!form||form.id!==n.id) form={id:n.id,lucid:null,recall:null,wakes:n.taps.length,note:''};
+  const d=new Date(n.start);
+  const seg=(key,opts)=>`<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr)">`+opts.map(o=>`<button data-k="${key}" data-v="${o}" class="${form[key]===o?'on':''}">${o}</button>`).join('')+'</div>';
+  a.innerHTML=`<div><div class="sub">Nacht van ${esc(dagNaam(d))}${n.test?' · test':''}</div><h1>Goedemorgen</h1></div>
+   <div><div style="font-weight:600;margin-bottom:8px">Lucide droom?</div>${seg('lucid',['ja','bijna','nee'])}</div>
+   <div><div style="font-weight:600;margin-bottom:8px">Droom herinnerd?</div>${seg('recall',['ja','nee'])}</div>
+   <div class="card row" style="border:0"><div><div style="font-weight:600">Hoe vaak wakker?</div><div class="sub">waarvan ${n.taps.length}× getikt: wakker door cue</div></div>
+     <div style="display:flex;align-items:center;gap:10px"><button class="btn ghost small" id="wM" aria-label="Minder" style="width:44px;padding:0">−</button><b id="wN" style="font-size:20px;min-width:18px;text-align:center">${form.wakes}</b><button class="btn ghost small" id="wP" aria-label="Meer" style="width:44px;padding:0">+</button></div></div>
+   <div><label for="nt" style="font-weight:600;display:block;margin-bottom:8px">Notitie</label><textarea id="nt">${esc(form.note)}</textarea></div>
+   <div class="sub" id="fErr"></div>
+   <button class="btn" id="fSave">Opslaan en onthullen</button>`;
+  a.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{form[b.dataset.k]=b.dataset.v;form.note=$('#nt').value;render()});
+  $('#wM').onclick=()=>{form.wakes=Math.max(0,form.wakes-1);$('#wN').textContent=form.wakes};
+  $('#wP').onclick=()=>{form.wakes++;$('#wN').textContent=form.wakes};
+  $('#fSave').onclick=()=>{
+    if(!form.lucid||!form.recall){$('#fErr').textContent='Vul “lucide” en “herinnerd” in.';return}
+    n.log={lucid:form.lucid,recall:form.recall,wakes:form.wakes,note:$('#nt').value,at:new Date().toISOString()}; saveN();
+    const played=n.cues.filter(c=>c.played).length;
+    const wat=n.type==='echt'?`Echte cue · ${sname(n.sound)}`:n.type==='dummy'?`Dummy · ${sname(n.sound)}`:'Stilte · geen geluid';
+    a.innerHTML=`<h1>Vannacht was</h1><div class="card"><div style="font-size:20px;font-weight:600">${esc(wat)}</div>
+      <div class="sub" style="margin-top:6px">${n.type==='stil'?'0':played} cues gespeeld · ${n.cues.filter(c=>c.missed).length} gemist · ${n.taps.length}× getikt</div></div>
+      <button class="btn" id="fOk" style="margin-top:auto">Verder</button>`;
+    form=null; $('#fOk').onclick=()=>render();
+  };
+}
+
+/* ---------- Log ---------- */
+function typeLabel(n){return n.type==='echt'?'echt':n.type==='dummy'?'dummy':'stilte'}
+function renderLog(a){
+  const list=N.slice().reverse().filter(n=>n.end);
+  a.innerHTML=`<h1>Log</h1>`+(list.length?list.map(n=>`<div class="card"><div class="row" style="border:0;min-height:30px">
+     <b>${esc(new Date(n.start).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}))}${n.test?' · test':''}</b>
+     <span class="sub">${n.log?typeLabel(n)+' · '+esc(sname(n.sound)):'nog niet ingevuld'}</span></div>
+     ${n.log?`<div class="sub">lucide: ${n.log.lucid} · herinnerd: ${n.log.recall} · wakker: ${n.log.wakes} · getikt: ${n.taps.length}</div>${n.log.note?`<div style="font-size:14px;margin-top:6px;color:#C9CFDC">${esc(n.log.note)}</div>`:''}`:''}</div>`).join('')
+     :`<div class="note">Nog geen nachten.</div>`);
+}
+
+/* ---------- Overzicht ---------- */
+function renderOverzicht(a){
+  const real=N.filter(n=>n.log&&!n.test);
+  const row=(lbl,arr)=>{const j=arr.filter(n=>n.log.lucid==='ja').length,b=arr.filter(n=>n.log.lucid==='bijna').length;
+    return `<tr><td>${lbl}</td><td>${arr.length}</td><td>${j}</td><td>${b}</td><td>${arr.length?Math.round(j/arr.length*100)+'%':'–'}</td></tr>`};
+  const byType=t=>real.filter(n=>n.type===t);
+  const sounds=[...new Set(real.filter(n=>n.type==='echt').map(n=>n.cue))];
+  const maxI=S.cuesPerBlock, tapAt=Array(maxI+1).fill(0); real.forEach(n=>n.taps.forEach(t=>{if(t.afterCue)tapAt[Math.min(t.afterCue,maxI)]++}));
+  a.innerHTML=`<h1>Overzicht</h1>
+   <h2>Per soort nacht</h2><div class="card"><table><tr><th></th><th>nachten</th><th>lucide</th><th>bijna</th><th>% lucide</th></tr>
+     ${row('Echte cue',byType('echt'))}${row('Dummy',byType('dummy'))}${row('Stilte',byType('stil'))}</table></div>
+   <h2>Echte cue per geluid</h2><div class="card"><table><tr><th></th><th>nachten</th><th>lucide</th><th>bijna</th><th>%</th></tr>
+     ${sounds.length?sounds.map(s=>row(esc(sname(s)),byType('echt').filter(n=>n.cue===s))).join(''):'<tr><td colspan="5" class="sub">nog geen gegevens</td></tr>'}</table></div>
+   <h2>Wakker van cue nr. (binnen een blok)</h2><div class="card"><table><tr>${tapAt.slice(1).map((_,i)=>`<th>${i+1}</th>`).join('')}</tr><tr>${tapAt.slice(1).map(v=>`<td>${v}</td>`).join('')}</tr></table></div>
+   <div class="sub">Oefenrondjes afgerond: ${P.length} · testnachten tellen niet mee</div>
+   <button class="btn ghost" id="csv">Exporteer CSV</button>`;
+  $('#csv').onclick=exportCSV;
+}
+function exportCSV(){
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const head=['start','eind','test','type','actieve_cue','gespeeld_geluid','dagen_sinds_wissel','cues_gepland','cues_gespeeld','cues_gemist','tikken','tik_na_cue','lucide','herinnerd','wakker','notitie'];
+  const rows=N.filter(n=>n.end).map(n=>[n.start,n.end,n.test?1:0,n.type,sname(n.cue),sname(n.sound),n.cueDays,n.cues.length,n.cues.filter(c=>c.played&&n.sound).length,
+    n.cues.filter(c=>c.missed).length,n.taps.length,n.taps.map(t=>t.block+'.'+t.afterCue).join(' '),n.log?.lucid,n.log?.recall,n.log?.wakes,n.log?.note].map(q).join(';'));
+  const blob=new Blob(['﻿'+head.join(';')+'\n'+rows.join('\n')],{type:'text/csv'});
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='lucide-cue-'+new Date().toISOString().slice(0,10)+'.csv';l.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+
+/* ---------- Instellingen ---------- */
+function renderInst(a){
+  const used=usedAsCue();
+  const num=(k,lbl,min,max,unit='')=>`<div class="row"><label for="i_${k}">${lbl}</label><span><input id="i_${k}" data-k="${k}" type="number" min="${min}" max="${max}" value="${S[k]}" style="width:70px"> ${unit}</span></div>`;
+  const rng=(k,lbl)=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="border:0;min-height:26px"><label for="i_${k}">${lbl}</label><b style="color:var(--acc)" id="v_${k}">${S[k]}%</b></div>
+     <div style="display:flex;gap:10px;align-items:center"><input id="i_${k}" data-k="${k}" type="range" min="5" max="100" value="${S[k]}"><button class="btn ghost small" data-test="${k}">Test</button></div></div>`;
+  a.innerHTML=`<h1>Instellingen</h1>
+   <h2>Cue</h2><div class="card" style="padding:4px 16px">
+     <div class="row"><label for="i_sound">Actief geluid</label><span style="display:flex;gap:8px"><select id="i_sound">${Object.keys(SOUNDS).map(k=>`<option value="${k}" ${k===S.sound?'selected':''}>${SOUNDS[k].naam}${used.has(k)&&k!==S.sound?' (eerder)':''}</option>`).join('')}</select><button class="btn ghost small" id="tSnd">▶</button></span></div>
+     ${num('switchWeeks','Wisselen elke',1,12,'wkn')}
+     <div class="row"><label for="i_mode">Bij wissel</label><select id="i_mode"><option value="random" ${S.switchMode==='random'?'selected':''}>willekeurig nieuw</option><option value="zelf" ${S.switchMode==='zelf'?'selected':''}>zelf kiezen</option></select></div></div>
+   <h2>Nachtblokken</h2><div class="card" style="padding:4px 16px">
+     ${S.blocks.map((b,i)=>`<div class="row"><span>Blok ${i+1}</span><span style="display:flex;gap:10px;align-items:center"><input type="time" data-bt="${i}" value="${b.t}"><button class="tog ${b.on?'on':''}" data-b="${i}" aria-label="Blok ${i+1} aan of uit" aria-pressed="${b.on}"><span></span></button></span></div>`).join('')}
+     ${num('cuesPerBlock','Cues per blok',1,10)}${num('cueGapMin','Minuten tussen cues',1,10,'min')}</div>
+   <h2>Volume</h2><div class="card" style="padding:0 16px">${rng('maxVol','Nacht: maximum (oplopend vanaf zacht)')}${rng('practiceVol','Oefenrondje')}</div>
+   <div class="sub">Zet het mediavolume van je telefoon op een vaste stand; deze schuiven werken daarbinnen.</div>
+   <h2>Oefenrondje</h2><div class="card" style="padding:4px 16px">${num('practiceCues','Aantal cues',1,20)}${num('practiceGapSec','Seconden ertussen',10,120,'s')}</div>
+   <h2>Experiment</h2><div class="card" style="padding:4px 16px">${num('controlPct','Controlenachten',0,100,'%')}
+     <div class="row"><span>Testmodus <span class="sub">(blokken na 2/4/6 min)</span></span><button class="tog ${S.testMode?'on':''}" id="tm" aria-label="Testmodus" aria-pressed="${S.testMode}"><span></span></button></div></div>
+   <div class="sub" style="text-align:center">versie 1 · ${N.length} nachten opgeslagen</div>`;
+  a.querySelectorAll('input[type=number]').forEach(i=>i.onchange=()=>{let v=Number(i.value);v=Math.max(+i.min,Math.min(+i.max,v||+i.min));S[i.dataset.k]=v;i.value=v;saveS()});
+  a.querySelectorAll('input[type=range]').forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;$('#v_'+i.dataset.k).textContent=i.value+'%';saveS()});
+  a.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>playSound(S.sound,S[b.dataset.test]));
+  a.querySelectorAll('input[type=time]').forEach(i=>i.onchange=()=>{if(i.value){S.blocks[i.dataset.bt].t=i.value;saveS()}});
+  a.querySelectorAll('[data-b]').forEach(t=>t.onclick=()=>{const b=S.blocks[t.dataset.b];b.on=!b.on;saveS();render()});
+  $('#i_sound').onchange=e=>{setCue(e.target.value);render()};
+  $('#tSnd').onclick=()=>playSound($('#i_sound').value,S.practiceVol);
+  $('#i_mode').onchange=e=>{S.switchMode=e.target.value;saveS()};
+  $('#tm').onclick=()=>{S.testMode=!S.testMode;saveS();render()};
+}
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
