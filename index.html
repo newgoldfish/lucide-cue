@@ -50,8 +50,12 @@ th{color:var(--dim);font-weight:500;font-size:12px}
 #night .top{display:flex;justify-content:space-between;font-size:12px}
 #night .bot{text-align:center;font-size:12px}
 #night .fb{text-align:center;font-size:13px;height:20px}
-#hold{height:3px;background:#333;width:0;margin:8px auto 0}
-#nOef{background:none;border:1px solid #222;color:#767676;border-radius:10px;padding:12px 18px;font-size:13px;font-family:inherit;margin-bottom:18px}
+.hb{position:relative;overflow:hidden;background:none;border:1px solid #262626;color:#767676;border-radius:16px;font-family:inherit;font-size:16px;touch-action:none;user-select:none;-webkit-user-select:none}
+.hb small{display:block;font-size:11px;margin-top:4px;color:#5c5c5c}
+.hb i{position:absolute;left:0;bottom:0;height:4px;width:0;background:#555}
+#nOef{width:250px;height:110px}
+#nStop{width:200px;height:66px}
+.c .tip{font-size:12px;margin-top:22px}
 body.dim,body.dim html{background:#000}body.dim main{filter:brightness(.35)}body.dim #testbar{opacity:.3}
 </style>
 </head>
@@ -66,8 +70,9 @@ body.dim,body.dim html{background:#000}body.dim main{filter:brightness(.35)}body
 </nav>
 <div id="night">
   <div class="top"><span>Nachtstand</span><span id="nNext"></span></div>
-  <div class="c">Tik ergens op het scherm<br>als een cue je wekte<div class="fb" id="nFb"></div></div>
-  <div class="bot"><button id="nOef">Oefenrondje</button><div>Houd 2 s vast om te stoppen</div><div id="hold"></div></div>
+  <div class="c"><button class="hb" id="nOef">Oefenrondje<small>houd 2 s vast</small><i></i></button>
+    <div class="tip">Korte tik elders op het scherm:<br>een cue maakte me wakker</div><div class="fb" id="nFb"></div></div>
+  <div class="bot"><button class="hb" id="nStop">Stoppen<small>houd 2 s vast</small><i></i></button></div>
 </div>
 <script>
 'use strict';
@@ -281,14 +286,25 @@ function endNight(){
   try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
   $('#night').style.display='none'; tab='vannacht'; view=null; render();
 }
-(function(){ // tik = genoteerd, 2 s vasthouden = stoppen
-  const el=$('#night'); let t0=0, raf=0, longDone=false;
-  const bar=()=>{const p=Math.min(1,(Date.now()-t0)/2000);$('#hold').style.width=(p*60)+'%';
-    if(p>=1){longDone=true;$('#hold').style.width=0;endNight();return} raf=requestAnimationFrame(bar)};
-  $('#nOef').addEventListener('click',e=>{e.stopPropagation();startNightPractice()});
-  el.addEventListener('pointerdown',e=>{if(e.target.closest('#nOef'))return;e.preventDefault();t0=Date.now();longDone=false;raf=requestAnimationFrame(bar)});
-  const up=e=>{if(e.target.closest&&e.target.closest('#nOef'))return;cancelAnimationFrame(raf);$('#hold').style.width=0; if(!longDone && t0 && Date.now()-t0<2000) nightTap(); t0=0};
-  el.addEventListener('pointerup',up); el.addEventListener('pointercancel',()=>{cancelAnimationFrame(raf);$('#hold').style.width=0;t0=0});
+(function(){ // vasthoudknoppen + korte tik
+  function holdButton(btn,fn){
+    let t0=0,raf=0; const bar=btn.querySelector('i');
+    const reset=()=>{cancelAnimationFrame(raf);t0=0;bar.style.width=0};
+    const step=()=>{const p=Math.min(1,(Date.now()-t0)/2000);bar.style.width=(p*100)+'%';
+      if(p>=1){reset();fn();return} raf=requestAnimationFrame(step)};
+    btn.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();t0=Date.now();raf=requestAnimationFrame(step)});
+    ['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,e=>{e.stopPropagation();reset()}));
+    btn.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  holdButton($('#nOef'),startNightPractice);
+  holdButton($('#nStop'),endNight);
+  // korte tik met één vinger = wakker door cue; vastpakken (lang of meerdere vingers) telt niet
+  const el=$('#night'); const down=new Map(); let multi=false;
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('.hb'))return;e.preventDefault();down.set(e.pointerId,Date.now());if(down.size>1)multi=true});
+  el.addEventListener('pointerup',e=>{if(!down.has(e.pointerId))return;const t=down.get(e.pointerId);down.delete(e.pointerId);
+    if(!multi&&Date.now()-t<600)nightTap(); if(!down.size)multi=false});
+  el.addEventListener('pointercancel',e=>{down.delete(e.pointerId);if(!down.size)multi=false});
+  el.addEventListener('contextmenu',e=>e.preventDefault());
 })();
 
 /* ---------- Ochtendlog ---------- */
@@ -377,7 +393,7 @@ function renderInst(a){
    <h2>Oefenrondje</h2><div class="card" style="padding:4px 16px">${num('practiceCues','Aantal cues',1,20)}${num('practiceGapSec','Seconden ertussen',10,120,'s')}</div>
    <h2>Experiment</h2><div class="card" style="padding:4px 16px">${num('controlPct','Controlenachten',0,100,'%')}
      <div class="row"><span>Testmodus <span class="sub">(blokken na 2/4/6 min)</span></span><button class="tog ${S.testMode?'on':''}" id="tm" aria-label="Testmodus" aria-pressed="${S.testMode}"><span></span></button></div></div>
-   <div class="sub" style="text-align:center">versie 2 · ${N.length} nachten opgeslagen</div>`;
+   <div class="sub" style="text-align:center">versie 3 · ${N.length} nachten opgeslagen</div>`;
   a.querySelectorAll('input[type=number]').forEach(i=>i.onchange=()=>{let v=Number(i.value);v=Math.max(+i.min,Math.min(+i.max,v||+i.min));S[i.dataset.k]=v;i.value=v;saveS()});
   a.querySelectorAll('input[type=range]').forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;$('#v_'+i.dataset.k).textContent=i.value+'%';saveS()});
   a.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>playSound(S.sound,S[b.dataset.test]));
