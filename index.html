@@ -56,6 +56,9 @@ th{color:var(--dim);font-weight:500;font-size:12px}
 #nOef{width:250px;height:110px}
 #nStop{width:200px;height:66px}
 .c .tip{font-size:12px;margin-top:22px}
+.hbd{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.hbd small{display:block;font-size:11px;font-weight:400;opacity:.7}
+.hbd i{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--acc)}
 body.dim,body.dim html{background:#000}body.dim main{filter:brightness(.35)}body.dim #testbar{opacity:.3}
 </style>
 </head>
@@ -286,8 +289,7 @@ function endNight(){
   try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
   $('#night').style.display='none'; tab='vannacht'; view=null; render();
 }
-(function(){ // vasthoudknoppen + korte tik
-  function holdButton(btn,fn){
+function holdButton(btn,fn){
     let t0=0,raf=0; const bar=btn.querySelector('i');
     const reset=()=>{cancelAnimationFrame(raf);t0=0;bar.style.width=0};
     const step=()=>{const p=Math.min(1,(Date.now()-t0)/2000);bar.style.width=(p*100)+'%';
@@ -295,7 +297,8 @@ function endNight(){
     btn.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();t0=Date.now();raf=requestAnimationFrame(step)});
     ['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,e=>{e.stopPropagation();reset()}));
     btn.addEventListener('contextmenu',e=>e.preventDefault());
-  }
+}
+(function(){ // nachtstand: vasthoudknoppen + korte tik
   holdButton($('#nOef'),startNightPractice);
   holdButton($('#nStop'),endNight);
   // korte tik met één vinger = wakker door cue; vastpakken (lang of meerdere vingers) telt niet
@@ -320,8 +323,10 @@ function renderOchtend(a){
      <div style="display:flex;align-items:center;gap:10px"><button class="btn ghost small" id="wM" aria-label="Minder" style="width:44px;padding:0">−</button><b id="wN" style="font-size:20px;min-width:18px;text-align:center">${form.wakes}</b><button class="btn ghost small" id="wP" aria-label="Meer" style="width:44px;padding:0">+</button></div></div>
    <div><label for="nt" style="font-weight:600;display:block;margin-bottom:8px">Notitie</label><textarea id="nt">${esc(form.note)}</textarea></div>
    <div class="sub" id="fErr"></div>
-   <button class="btn" id="fSave">Opslaan en onthullen</button>`;
+   <button class="btn" id="fSave">Opslaan en onthullen</button>
+   ${Date.now()-new Date(n.end)<10*3600e3?'<button class="btn ghost" id="fResume">Per ongeluk gestopt? Nachtstand hervatten</button>':''}`;
   a.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{form[b.dataset.k]=b.dataset.v;form.note=$('#nt').value;render()});
+  if($('#fResume')) $('#fResume').onclick=()=>{n.end=null;(n.resumes=n.resumes||[]).push(new Date().toISOString());saveN();form=null;startNight()};
   $('#wM').onclick=()=>{form.wakes=Math.max(0,form.wakes-1);$('#wN').textContent=form.wakes};
   $('#wP').onclick=()=>{form.wakes++;$('#wN').textContent=form.wakes};
   $('#fSave').onclick=()=>{
@@ -393,7 +398,10 @@ function renderInst(a){
    <h2>Oefenrondje</h2><div class="card" style="padding:4px 16px">${num('practiceCues','Aantal cues',1,20)}${num('practiceGapSec','Seconden ertussen',10,120,'s')}</div>
    <h2>Experiment</h2><div class="card" style="padding:4px 16px">${num('controlPct','Controlenachten',0,100,'%')}
      <div class="row"><span>Testmodus <span class="sub">(blokken na 2/4/6 min)</span></span><button class="tog ${S.testMode?'on':''}" id="tm" aria-label="Testmodus" aria-pressed="${S.testMode}"><span></span></button></div></div>
-   <div class="sub" style="text-align:center">versie 3 · ${N.length} nachten opgeslagen</div>`;
+   <h2>Gegevens</h2><div class="card" style="display:flex;flex-direction:column;gap:10px">
+     <button class="btn ghost hbd" id="wipeTest">Testnachten wissen (${N.filter(n=>n.test).length})<small>houd 2 s vast</small><i></i></button>
+     <button class="btn ghost hbd" id="wipeAll">Hele log wissen (${N.length})<small>houd 2 s vast · exporteer eerst als je het wilt bewaren</small><i></i></button></div>
+   <div class="sub" style="text-align:center">versie 4 · ${N.length} nachten opgeslagen</div>`;
   a.querySelectorAll('input[type=number]').forEach(i=>i.onchange=()=>{let v=Number(i.value);v=Math.max(+i.min,Math.min(+i.max,v||+i.min));S[i.dataset.k]=v;i.value=v;saveS()});
   a.querySelectorAll('input[type=range]').forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;$('#v_'+i.dataset.k).textContent=i.value+'%';saveS()});
   a.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>playSound(S.sound,S[b.dataset.test]));
@@ -403,6 +411,8 @@ function renderInst(a){
   $('#tSnd').onclick=()=>playSound($('#i_sound').value,S.practiceVol);
   $('#i_mode').onchange=e=>{S.switchMode=e.target.value;saveS()};
   $('#tm').onclick=()=>{S.testMode=!S.testMode;saveS();render()};
+  holdButton($('#wipeTest'),()=>{N=N.filter(n=>!n.test||!n.end);saveN();render()});
+  holdButton($('#wipeAll'),()=>{N=N.filter(n=>!n.end);P=[];saveN();save('cue.practice',P);render()});
 }
 
 /* ---------- start ---------- */

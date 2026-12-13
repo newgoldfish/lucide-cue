@@ -1,5 +1,5 @@
 // Verhoog VERSIE bij elke nieuwe upload, dan haalt de telefoon de nieuwe bestanden op.
-const VERSIE = 'lucide-cue-v3';
+const VERSIE = 'lucide-cue-v4';
 const BESTANDEN = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
